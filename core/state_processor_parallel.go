@@ -50,6 +50,7 @@ var (
 	errParallelDisabled = errors.New("disabled")
 	errParallelTracer   = errors.New("tracer")
 	errParallelWitness  = errors.New("witness")
+	errParallelAuRa     = errors.New("aura")
 	errNoAccessList     = errors.New("no-access-list")
 	errPreAmsterdam     = errors.New("pre-amsterdam")
 )
@@ -78,6 +79,10 @@ func sequentialExecutionReason(block *types.Block, config *params.ChainConfig, w
 	// every state access alongside the proof).
 	if wantWitness {
 		return errParallelWitness
+	}
+	// disable for AuRa chains
+	if config.Aura != nil {
+		return errParallelAuRa
 	}
 	// Disable the parallel execution if either the Amsterdam hasn't been
 	// activated, or the accessList is not accessible.
@@ -311,15 +316,15 @@ func (p *StateProcessor) processParallel(ctx context.Context, block *types.Block
 		postEVM.SetPrecompileCache(precompileCache)
 	}
 	requests, postBAL, err := PostExecution(ctx, config, header.Number, header.Time, allLogs, block.Withdrawals(), postEVM, postIndex)
-	postEVM.Release()
 	if err != nil {
 		return nil, err
 	}
 	blockAccessList.Merge(postBAL)
-	p.chain.Engine().Finalize(p.chain, header, postState, block.Body())
+	p.chain.Engine().Finalize(p.chain, header, postState, block.Body(), receipts, postEVM)
 	if err := postState.Error(); err != nil {
 		return nil, fmt.Errorf("database error in post-execution system calls: %w", err)
 	}
+	postEVM.Release()
 	systemExec += time.Since(postStart)
 
 	// The access list is final, let the pipeline encode it while the root
@@ -479,7 +484,7 @@ func (p *StateProcessor) executeTransactionsParallel(ctx context.Context, block 
 				// A transaction-local gas pool, sized to the block gas limit so
 				// that an oversized transaction is rejected before it runs.
 				gp := NewGasPool(gasLimit)
-				receipt, accessList, err := ApplyTransactionWithEVM(ctx, msg, gp, sdb, blockNumber, blockHash, context.Time, tx, evm)
+				receipt, accessList, err := ApplyTransactionWithEVM(ctx, msg, gp, sdb, blockNumber, blockHash, context.Time, tx, evm, p.chain.Engine())
 				if err != nil {
 					return fmt.Errorf("could not apply tx %d [%v]: %w", i, tx.Hash().Hex(), err)
 				}

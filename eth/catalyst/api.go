@@ -251,7 +251,7 @@ func (api *ConsensusAPI) verifyAttributesV3(params *engine.PayloadAttributes) er
 		return attributesErr("missing withdrawals")
 	case params.BeaconRoot == nil:
 		return attributesErr("missing beacon root")
-	case !api.checkFork(params.Timestamp, forks.Cancun, forks.Prague, forks.Osaka, forks.BPO1, forks.BPO2):
+	case !api.checkFork(params.Timestamp, forks.Cancun, forks.Prague, forks.Balancer, forks.Osaka, forks.BPO1, forks.BPO2):
 		return unsupportedForkErr("fcuV3 must only be called for cancun/prague/osaka payloads")
 	}
 	return nil
@@ -524,7 +524,7 @@ func (api *ConsensusAPI) GetPayloadV4(payloadID engine.PayloadID) (*engine.Execu
 		payloadID,
 		false,
 		[]engine.PayloadVersion{engine.PayloadV3},
-		[]forks.Fork{forks.Prague},
+		[]forks.Fork{forks.Prague, forks.Balancer},
 	)
 }
 
@@ -618,7 +618,7 @@ func (api *ConsensusAPI) GetBlobsV1(ctx context.Context, hashes []common.Hash) (
 	// Reject the request if Osaka has been activated.
 	// follow https://github.com/ethereum/execution-apis/blob/main/src/engine/osaka.md#cancun-api
 	head := api.eth.BlockChain().CurrentHeader()
-	if !api.checkFork(head.Time, forks.Cancun, forks.Prague) {
+	if !api.checkFork(head.Time, forks.Cancun, forks.Prague, forks.Balancer) {
 		return nil, unsupportedForkErr("engine_getBlobsV1 is only available at Cancun/Prague fork")
 	}
 	if len(hashes) > 128 {
@@ -890,7 +890,7 @@ func (api *ConsensusAPI) NewPayloadV4(ctx context.Context, params engine.Executa
 		return invalidStatus, paramsErr("slotNumber not supported pre-amsterdam")
 	case params.BlockAccessList != nil:
 		return invalidStatus, paramsErr("block access list not supported pre-amsterdam")
-	case !api.checkFork(params.Timestamp, forks.Prague, forks.Osaka, forks.BPO1, forks.BPO2):
+	case !api.checkFork(params.Timestamp, forks.Prague, forks.Balancer, forks.Osaka, forks.BPO1, forks.BPO2):
 		return invalidStatus, unsupportedForkErr("newPayloadV4 must only be called for prague/osaka payloads")
 	}
 	requests := convertRequests(executionRequests)
