@@ -22,7 +22,6 @@ import (
 	"fmt"
 	"iter"
 	"maps"
-	stdmath "math"
 	"math/big"
 	"os"
 
